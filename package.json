@@ -1,0 +1,57 @@
+{
+  "name": "pixel-bar",
+  "author": "Keynes",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.0.8"
+  },
+  "pebble": {
+    "displayName": "Pixel Bar",
+    "uuid": "c166d08b-5d6b-4cdc-8f23-2c019a019e1e",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "basalt",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": [
+      "location",
+      "configurable"
+    ],
+    "messageKeys": [
+      "TEMPERATURE",
+      "CONDITIONS",
+      "WEATHER_CODE",
+      "CLOUD_COVER",
+      "SUNRISE",
+      "SUNSET",
+      "REQUEST_WEATHER",
+      "TempUnit",
+      "TimeFormat",
+      "UseGPS",
+      "ZipCode",
+      "ShowBattery",
+      "ShowCrowd",
+      "ShowWeather",
+      "ShowHolidays"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
+    }
+  }
+}
