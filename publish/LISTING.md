@@ -28,7 +28,7 @@ Everything here is ready to upload. **Nothing has been published** — see
 ## Long description
 
 > Pixel Bar puts the inside of a bar on your watch: a back bar of lit bottles,
-> a neon sign and the game on the TV, a bartender working the rail, a row of
+> a neon sign and a big TV, a bartender working the rail, a row of
 > stools and the crowd in front of them.
 >
 > The crowd keeps real hours. The doors open at eleven, the room builds through
@@ -45,6 +45,13 @@ Everything here is ready to upload. **Nothing has been published** — see
 > everyone raises a glass and confetti comes down. Christmas, Thanksgiving and
 > Easter are quiet, with a yule log on the TV.
 >
+> The TV keeps up with the sports calendar. It shows football from September
+> to the Super Bowl, baseball through the summer and into October, and the NBA
+> and NHL through the winter. It has European soccer on weekend mornings and
+> the World Cup while it's on. On their days it carries the Daytona 500, the
+> Masters, March Madness, the Kentucky Derby and the Indy 500. Each sport has
+> its own picture and a score bug that climbs through the game.
+>
 > Time, date, battery and temperature are on screen at all times, with how full
 > the bar is right now and when tonight peaks along the bottom. Settings for
 > units, 12/24-hour, ZIP code or GPS, which readouts to show, and whether to
@@ -53,7 +60,8 @@ Everything here is ready to upload. **Nothing has been published** — see
 ## Assets
 
 - `store/emery/`, `store/basalt/`, `store/gabbro/` — `01_friday`,
-  `03_blackout`, `05_nye`, `08_closed` at each platform's native size
+  `03_blackout`, `05_nye`, `08_closed`, `12_worldcup`, `16_indy500` at
+  each platform's native size
 - `store/icon_48x48.png`, `icon_80x80.png`, `icon_144x144.png` — store icons,
   built from the drawn 25×25 mark by the shared `make_icons.py`'s `build()`
 - `store/menu_icon_25x25.png` — the mark already embedded in the .pbw

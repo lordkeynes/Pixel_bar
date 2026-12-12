@@ -226,13 +226,13 @@ static WeatherCat weather_category(int code) {
 
   #define PENNANT_Y       109
   #define SIGN_X0         40
-  #define SIGN_X1         158
+  #define SIGN_X1         130
   #define SIGN_Y0         114
   #define SIGN_Y1         130
-  #define TV_X0           172
-  #define TV_X1           218
-  #define TV_Y0           112
-  #define TV_Y1           134
+  #define TV_X0           138
+  #define TV_X1           224
+  #define TV_Y0           113
+  #define TV_Y1           140
   #define SHELF1_Y        146
   #define SHELF2_Y        162
   #define COUNTER_Y       182
@@ -268,13 +268,13 @@ static WeatherCat weather_category(int code) {
 
   #define PENNANT_Y       71
   #define SIGN_X0         6
-  #define SIGN_X1         134
+  #define SIGN_X1         106
   #define SIGN_Y0         77
   #define SIGN_Y1         93
-  #define TV_X0           146
-  #define TV_X1           194
-  #define TV_Y0           75
-  #define TV_Y1           97
+  #define TV_X0           114
+  #define TV_X1           196
+  #define TV_Y0           74
+  #define TV_Y1           102
   #define SHELF1_Y        108
   #define SHELF2_Y        125
   #define COUNTER_Y       146
@@ -313,13 +313,13 @@ static WeatherCat weather_category(int code) {
 
   #define PENNANT_Y       56
   #define SIGN_X0         4
-  #define SIGN_X1         94
+  #define SIGN_X1         76
   #define SIGN_Y0         60
   #define SIGN_Y1         74
-  #define TV_X0           102
-  #define TV_X1           140
-  #define TV_Y0           59
-  #define TV_Y1           77
+  #define TV_X0           82
+  #define TV_X1           141
+  #define TV_Y0           60
+  #define TV_Y1           82
   #define SHELF1_Y        88
   #define SHELF2_Y        102
   #define COUNTER_Y       118
@@ -796,6 +796,111 @@ static int opening_minute(int32_t day) {
 }
 
 // ============================================================================
+// WHAT'S ON THE TV
+// ============================================================================
+//
+// The TV follows the sports calendar. Fixed events come first: the Super
+// Bowl, the Daytona 500, the Masters, March Madness, the Derby, the Indy 500
+// and the World Cup. After those come the league seasons by weekday and time
+// of day. Like the crowd, the result depends only on the date and the
+// minute.
+//
+// Daytona is the Sunday after the Super Bowl, the Masters final round is the
+// second Sunday in April, the Indy 500 is the Sunday before Memorial Day and
+// the Derby is the first Saturday in May. World Cup dates are known only a
+// few years ahead, so they're kept in a table. Add each tournament once
+// FIFA fixes its dates.
+
+typedef enum {
+    TV_OFF, TV_FOOTBALL, TV_SOCCER, TV_BASEBALL, TV_BASKETBALL, TV_COLLEGE_HOOPS,
+    TV_HOCKEY, TV_INDYCAR, TV_STOCK_CARS, TV_HORSES, TV_GOLF, TV_YULE_LOG, TV_BALL_DROP,
+} TvShow;
+
+static const struct { int16_t y; int8_t m0, d0, m1, d1; } WORLD_CUPS[] = {
+    {2026, 6, 11, 7, 19},     // men's: USA, Canada, Mexico
+    {2027, 6, 24, 7, 25},     // women's: Brazil
+};
+
+// Is m/d within m0/d0..m1/d1 inclusive? The window may wrap the new year.
+static bool in_window(int m, int d, int m0, int d0, int m1, int d1) {
+    int k = m * 32 + d, a = m0 * 32 + d0, b = m1 * 32 + d1;
+    return a <= b ? (k >= a && k <= b) : (k >= a || k <= b);
+}
+
+static int32_t super_bowl(int y) { return nth_weekday(y, 2, 0, 2); }
+
+// The day the NFL season opened, for a date in that season.
+static int32_t nfl_kickoff(int y, int m) {
+    int sy = m <= 2 ? y - 1 : y;
+    return nth_weekday(sy, 9, 1, 1) + 3;        // the Thursday after Labor Day
+}
+
+static TvShow tv_show(int32_t night, int hm, bool open, int kind) {
+    if (!open) return TV_OFF;
+    if (kind == NIGHT_NYE && hm >= 21 * 60) return TV_BALL_DROP;
+
+    // After midnight the TV is on the next calendar day.
+    int32_t day = night + hm / 1440;
+    int min = hm % 1440;
+    int y, m, d;
+    civil_from_days(day, &y, &m, &d);
+    int wd = weekday_of(day);
+
+    if (m == 12 && d == 24) return TV_YULE_LOG;
+    if (m == 12 && d == 25) return min >= 12 * 60 ? TV_BASKETBALL : TV_YULE_LOG;
+
+    // The fixed events.
+    int32_t sb = super_bowl(y);
+    if (day == sb && min >= 10 * 60) return TV_FOOTBALL;
+    if (day == sb + 7 && min >= 14 * 60 && min < 18 * 60) return TV_STOCK_CARS;
+    if (day == nth_weekday(y, 4, 0, 2) && min >= 14 * 60 && min < 19 * 60) return TV_GOLF;
+    if (day == last_weekday(y, 5, 1) - 1 && min >= 11 * 60 && min < 17 * 60) return TV_INDYCAR;
+    if (day == nth_weekday(y, 5, 6, 1) && min >= 12 * 60 && min < 19 * 60 + 30) return TV_HORSES;
+    for (unsigned i = 0; i < sizeof(WORLD_CUPS) / sizeof(WORLD_CUPS[0]); i++) {
+        if (WORLD_CUPS[i].y == y && min >= 12 * 60 && min < 22 * 60 &&
+            in_window(m, d, WORLD_CUPS[i].m0, WORLD_CUPS[i].d0, WORLD_CUPS[i].m1, WORLD_CUPS[i].d1)) {
+            return TV_SOCCER;
+        }
+    }
+    // March Madness: the first and second rounds, the Sweet 16 and Elite 8,
+    // the Final Four and the title game, counted from the first Thursday.
+    int mm = (int)(day - nth_weekday(y, 3, 4, 3));
+    if (min >= 12 * 60 && (mm == 0 || mm == 1 || mm == 2 || mm == 3 || mm == 7 ||
+                           mm == 8 || mm == 9 || mm == 10 || mm == 16 || mm == 18)) {
+        return TV_COLLEGE_HOOPS;
+    }
+
+    // Football season.
+    bool nfl = day >= nfl_kickoff(y, m) && day <= super_bowl(m <= 2 ? y : y + 1);
+    if (nfl) {
+        if (wd == 0 && min >= 13 * 60) return TV_FOOTBALL;
+        if ((wd == 1 || wd == 4) && m >= 9 && min >= 20 * 60) return TV_FOOTBALL;
+        if (wd == 6 && m == 1 && min >= 16 * 60) return TV_FOOTBALL;      // playoffs
+    }
+    if (day == nth_weekday(y, 11, 4, 4) && min >= 12 * 60) return TV_FOOTBALL;
+    if (wd == 6 && in_window(m, d, 8, 30, 12, 14) && min >= 12 * 60) return TV_FOOTBALL;   // college
+    if (in_window(m, d, 12, 20, 1, 1) && min >= 12 * 60) return TV_FOOTBALL;              // bowls
+
+    // European soccer: weekend mornings, and the Champions League midweek.
+    if ((wd == 0 || wd == 6) && in_window(m, d, 8, 15, 5, 24) && min >= 7 * 60 + 30 && min < 13 * 60) {
+        return TV_SOCCER;
+    }
+    if ((wd == 2 || wd == 3) && in_window(m, d, 9, 15, 5, 31) && min >= 14 * 60 + 45 && min < 17 * 60) {
+        return TV_SOCCER;
+    }
+
+    // The leagues. October is the baseball playoffs.
+    if (in_window(m, d, 10, 1, 11, 1)) return TV_BASEBALL;
+    TvShow pick[3];
+    int n = 0;
+    if (in_window(m, d, 3, 26, 9, 30))  pick[n++] = TV_BASEBALL;
+    if (in_window(m, d, 10, 21, 6, 20)) pick[n++] = TV_BASKETBALL;
+    if (in_window(m, d, 10, 7, 6, 20))  pick[n++] = TV_HOCKEY;
+    if (n == 0) return TV_BASEBALL;
+    return pick[(int)((night * 7 + night / 3) % n)];
+}
+
+// ============================================================================
 // THE CROWD
 // ============================================================================
 
@@ -1078,57 +1183,289 @@ static void draw_sign(GContext *ctx, const char *msg, const char *alt, RGB neon,
     draw_text(ctx, s, (SIGN_X0 + SIGN_X1 + 1 - w) / 2, (SIGN_Y0 + SIGN_Y1 + 1 - h) / 2, neon, k);
 }
 
-typedef enum { TV_GAME, TV_HOOPS, TV_FIRE, TV_BALL_DROP } TvShow;
+// The TV. Each sport gets a broadcast picture in the screen's interior, and
+// most get a score bug along the bottom: two team colours with their scores
+// and the period. The score follows the minute: one game runs every three
+// hours, so it climbs through the evening and resets for the late game.
+static const RGB TEAM_COLS[] = {{255, 0, 0}, {0, 85, 255}, {255, 170, 0}, {0, 170, 0},
+                                {170, 0, 255}, {255, 255, 255}, {0, 255, 255}, {255, 85, 170}};
 
-static void draw_tv(GContext *ctx, TvShow show, bool on, const BarState *b, int frame) {
+typedef struct { int x0, y0, x1, y1; } Screen;
+
+// Points from scoring chances: `every` minutes apart, a `pct` chance in 256
+// of `pts` each. Seeded by the night and the team, so a game doesn't
+// rewind from minute to minute.
+static int tally(int seed, int team, int g, int every, int pct, int pts) {
+    int s = 0;
+    for (int k = 0; k < g / every; k++) if (hash3(seed, k, 40 + team) < pct) s += pts;
+    return s;
+}
+
+static void draw_bug(GContext *ctx, const Screen *v, RGB a, int sa, RGB b, int sb, const char *period) {
+    int y = v->y1 - 6;
+    fill_rect(ctx, v->x0, y, v->x1, v->y1, BLACK);
+    fill_rect(ctx, v->x0, y, v->x1, y, (RGB){85, 85, 85});
+    char buf[6];
+    int x = v->x0 + 1;
+    box(ctx, x, y + 2, 2, 5, a);
+    snprintf(buf, sizeof(buf), "%d", sa);
+    draw_text(ctx, buf, x + 3, y + 2, WHITE, 1);
+    x += 4 + text_width(buf, 1) + 2;
+    box(ctx, x, y + 2, 2, 5, b);
+    snprintf(buf, sizeof(buf), "%d", sb);
+    draw_text(ctx, buf, x + 3, y + 2, WHITE, 1);
+    x += 4 + text_width(buf, 1) + 2;
+    int pw = text_width(period, 1);
+    if (v->x1 - pw >= x) draw_text(ctx, period, v->x1 - pw, y + 2, (RGB){255, 255, 85}, 1);
+}
+
+static void draw_players(GContext *ctx, const Screen *f, RGB a, RGB b, int n, int frame, int spread) {
+    int w = f->x1 - f->x0 + 1, h = f->y1 - f->y0 + 1;
+    int cx = f->x0 + w / 4 + hash3(frame, 9, 1) * w / 2 / 256;
+    for (int i = 0; i < n; i++) {
+        int dx = (int)(hash3(i, frame, 11) * spread / 256) - spread / 2;
+        int x = cx + dx + ((i & 1) ? 1 : -1);
+        int y = f->y0 + 1 + hash3(i, frame, 12) * (h - 3) / 256;
+        if (x <= f->x0 || x >= f->x1) continue;
+        box(ctx, x, y, 1, 2, (i & 1) ? a : b);
+    }
+}
+
+static void draw_tv(GContext *ctx, TvShow show, const BarState *b, int frame) {
+    fill_rect(ctx, TV_X0 - 1, TV_Y0 - 1, TV_X1 + 1, TV_Y1 + 1, (RGB){85, 85, 85});
     fill_rect(ctx, TV_X0, TV_Y0, TV_X1, TV_Y1, BLACK);
-    int x0 = TV_X0 + 2, y0 = TV_Y0 + 2, x1 = TV_X1 - 2, y1 = TV_Y1 - 2;
-    int w = x1 - x0 + 1, h = y1 - y0 + 1;
-    if (!on) { fill_rect(ctx, x0, y0, x1, y1, (RGB){0, 0, 0}); fill_rect(ctx, x0, y0, x1, y0, (RGB){85, 85, 85}); return; }
+    fill_rect(ctx, (TV_X0 + TV_X1) / 2 - 3, TV_Y1 + 2, (TV_X0 + TV_X1) / 2 + 3, TV_Y1 + 2, (RGB){85, 85, 85});
+    Screen v = {TV_X0 + 2, TV_Y0 + 2, TV_X1 - 2, TV_Y1 - 2};
+    if (show == TV_OFF) { fill_rect(ctx, v.x0, v.y0, v.x1, v.y0, (RGB){0, 0, 85}); return; }
+
+    Screen f = {v.x0, v.y0, v.x1, v.y1 - 7};               // the picture, above the bug
+    int w = f.x1 - f.x0 + 1, h = f.y1 - f.y0 + 1;
+    int seed = (int)b->night;
+    int min = b->hm % 1440, g = min % 180;                   // minutes into this game
+    int t = hash3(seed, min / 180, 5);
+    RGB ta = PICK(TEAM_COLS, t), tb = TEAM_COLS[(t + 1 + hash3(seed, min / 180, 6) % 7) % 8];
+    char per[8];
+
     switch (show) {
-        case TV_FIRE:          // the yule log, for the quiet holidays
-            fill_rect(ctx, x0, y0, x1, y1, BLACK);
-            fill_rect(ctx, x0 + 4, y1 - 2, x1 - 4, y1 - 1, (RGB){85, 0, 0});
-            for (int x = x0 + 5; x < x1 - 5; x += 3) {
-                int fh = 3 + hash3(x, frame, 7) % (h / 2);
-                box(ctx, x, y1 - 2 - fh, 2, fh, (x & 1) ? (RGB){255, 85, 0} : (RGB){255, 170, 0});
+        case TV_FOOTBALL: {
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y1, (RGB){0, 170, 0});
+            for (int x = f.x0 + 2; x <= f.x1; x += 6) fill_rect(ctx, x, f.y0, x, f.y1, (RGB){170, 255, 170});
+            int los = f.x0 + 4 + hash3(seed, frame, 7) * (w - 12) / 256;
+            fill_rect(ctx, los, f.y0, los, f.y1, (RGB){0, 85, 255});
+            fill_rect(ctx, los + 5, f.y0, los + 5, f.y1, (RGB){255, 255, 0});
+            for (int i = 0; i < 6; i++) {
+                int y = f.y0 + 1 + i * (h - 2) / 6;
+                box(ctx, los - 2, y, 1, 2, ta);
+                box(ctx, los + 1, y, 1, 2, tb);
+            }
+            snprintf(per, sizeof(per), "Q%d", g * 4 / 180 + 1);
+            draw_bug(ctx, &v, ta, tally(seed, 0, g, 12, 60, 7) + tally(seed, 2, g, 18, 50, 3),
+                     tb, tally(seed, 1, g, 12, 55, 7) + tally(seed, 3, g, 18, 50, 3), per);
+            break;
+        }
+        case TV_SOCCER: {
+            for (int x = f.x0; x <= f.x1; x++) fill_rect(ctx, x, f.y0, x, f.y1, ((x - f.x0) / 4) & 1 ? (RGB){0, 170, 0} : (RGB){85, 170, 0});
+            int cx = (f.x0 + f.x1) / 2, cy = (f.y0 + f.y1) / 2, r = h / 4;
+            fill_rect(ctx, cx, f.y0, cx, f.y1, WHITE);
+            fill_rect(ctx, cx - r, cy - r, cx + r, cy - r, WHITE);
+            fill_rect(ctx, cx - r, cy + r, cx + r, cy + r, WHITE);
+            fill_rect(ctx, cx - r, cy - r, cx - r, cy + r, WHITE);
+            fill_rect(ctx, cx + r, cy - r, cx + r, cy + r, WHITE);
+            fill_rect(ctx, f.x0, cy - h / 3, f.x0 + 4, cy - h / 3, WHITE);
+            fill_rect(ctx, f.x0, cy + h / 3, f.x0 + 4, cy + h / 3, WHITE);
+            fill_rect(ctx, f.x0 + 4, cy - h / 3, f.x0 + 4, cy + h / 3, WHITE);
+            fill_rect(ctx, f.x1 - 4, cy - h / 3, f.x1, cy - h / 3, WHITE);
+            fill_rect(ctx, f.x1 - 4, cy + h / 3, f.x1, cy + h / 3, WHITE);
+            fill_rect(ctx, f.x1 - 4, cy - h / 3, f.x1 - 4, cy + h / 3, WHITE);
+            draw_players(ctx, &f, ta, tb, 10, frame, w * 2 / 3);
+            px(ctx, f.x0 + 3 + hash3(frame, 4, 2) * (w - 6) / 256, f.y0 + 2 + hash3(frame, 5, 2) * (h - 4) / 256, WHITE);
+            int clock = g * 90 / 120;
+            if (clock > 90) clock = 90;
+            snprintf(per, sizeof(per), "%d'", clock);
+            draw_bug(ctx, &v, ta, tally(seed, 0, g < 120 ? g : 120, 30, 70, 1),
+                     tb, tally(seed, 1, g < 120 ? g : 120, 30, 60, 1), per);
+            break;
+        }
+        case TV_BASEBALL: {
+            // The centre-field camera: grass, the infield dirt, the bases.
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y1, (RGB){0, 170, 0});
+            int cx = (f.x0 + f.x1) / 2, hy = f.y1 - 1, r = h - 4;
+            for (int dy = 0; dy <= r; dy++) {
+                int half = dy <= r / 2 ? dy : r - dy;
+                fill_rect(ctx, cx - half - 2, hy - dy, cx + half + 2, hy - dy, (RGB){170, 85, 0});
+            }
+            for (int dy = 3; dy <= r - 3; dy++) {
+                int half = (dy <= r / 2 ? dy : r - dy) - 3;
+                if (half >= 0) fill_rect(ctx, cx - half, hy - dy, cx + half, hy - dy, (RGB){0, 170, 0});
+            }
+            box(ctx, cx - 1, hy - r / 2 - 1, 3, 2, (RGB){170, 85, 0});
+            box(ctx, cx - 1, hy - 1, 2, 2, WHITE);
+            box(ctx, cx + r / 2, hy - r / 2, 2, 2, WHITE);
+            box(ctx, cx - r / 2 - 1, hy - r / 2, 2, 2, WHITE);
+            box(ctx, cx, hy - r, 2, 2, WHITE);
+            box(ctx, cx, hy - r / 2 - 3, 1, 2, ta);           // the pitcher
+            box(ctx, cx + 2, hy - 2, 1, 2, tb);               // the batter
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y0 + 1, (RGB){0, 85, 0});
+            int inn = g * 9 / 180 + 1;
+            snprintf(per, sizeof(per), "%s%d", (frame & 1) ? "B" : "T", inn);
+            draw_bug(ctx, &v, ta, tally(seed, 0, g, 20, 75, 1), tb, tally(seed, 1, g, 20, 70, 1), per);
+            break;
+        }
+        case TV_BASKETBALL: case TV_COLLEGE_HOOPS: {
+            bool col = show == TV_COLLEGE_HOOPS;
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y1, (RGB){255, 170, 85});
+            for (int y = f.y0 + 1; y <= f.y1; y += 3) fill_rect(ctx, f.x0, y, f.x1, y, (RGB){170, 85, 0});
+            RGB paint = col ? (RGB){0, 85, 170} : (RGB){170, 0, 0};
+            int cy = (f.y0 + f.y1) / 2, kh = h / 4 + 1;
+            fill_rect(ctx, f.x0, cy - kh, f.x0 + w / 6, cy + kh, paint);
+            fill_rect(ctx, f.x1 - w / 6, cy - kh, f.x1, cy + kh, paint);
+            fill_rect(ctx, (f.x0 + f.x1) / 2, f.y0, (f.x0 + f.x1) / 2, f.y1, WHITE);
+            box(ctx, (f.x0 + f.x1) / 2 - 2, cy - 2, 5, 5, paint);
+            draw_players(ctx, &f, ta, tb, 10, frame, w / 2);
+            box(ctx, f.x0 + 3 + hash3(frame, 4, 3) * (w - 6) / 256, f.y0 + 1 + hash3(frame, 5, 3) * (h - 3) / 256, 2, 2, (RGB){255, 85, 0});
+            int gg = g < 150 ? g : 150;
+            if (col) snprintf(per, sizeof(per), "H%d", gg * 2 / 150 + 1 > 2 ? 2 : gg * 2 / 150 + 1);
+            else     snprintf(per, sizeof(per), "Q%d", gg * 4 / 150 + 1 > 4 ? 4 : gg * 4 / 150 + 1);
+            draw_bug(ctx, &v, ta, gg * (col ? 70 : 110) / 150 + hash3(seed, min / 180, 8) % 9,
+                     tb, gg * (col ? 68 : 106) / 150 + hash3(seed, min / 180, 9) % 9, per);
+            break;
+        }
+        case TV_HOCKEY: {
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y1, (RGB){170, 255, 255});
+            int cx = (f.x0 + f.x1) / 2;
+            fill_rect(ctx, cx, f.y0, cx, f.y1, (RGB){255, 0, 0});
+            fill_rect(ctx, cx - w / 6, f.y0, cx - w / 6, f.y1, (RGB){0, 85, 255});
+            fill_rect(ctx, cx + w / 6, f.y0, cx + w / 6, f.y1, (RGB){0, 85, 255});
+            fill_rect(ctx, f.x0 + 3, f.y0, f.x0 + 3, f.y1, (RGB){255, 0, 0});
+            fill_rect(ctx, f.x1 - 3, f.y0, f.x1 - 3, f.y1, (RGB){255, 0, 0});
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y0, WHITE);
+            draw_players(ctx, &f, ta, tb, 10, frame, w * 2 / 3);
+            px(ctx, f.x0 + 5 + hash3(frame, 4, 4) * (w - 10) / 256, f.y0 + 2 + hash3(frame, 5, 4) * (h - 4) / 256, BLACK);
+            snprintf(per, sizeof(per), "P%d", g * 3 / 180 + 1);
+            draw_bug(ctx, &v, ta, tally(seed, 0, g, 30, 75, 1), tb, tally(seed, 1, g, 30, 65, 1), per);
+            break;
+        }
+        case TV_INDYCAR: case TV_STOCK_CARS: {
+            // The grandstand, the wall, the racing surface, the infield grass.
+            int stand = f.y0 + h / 4, wall = stand + 2, inf = f.y1 - h / 5;
+            fill_rect(ctx, f.x0, f.y0, f.x1, stand, (RGB){85, 85, 85});
+            for (int x = f.x0; x <= f.x1; x += 2) {
+                for (int y = f.y0; y < stand; y += 2) px(ctx, x + (y & 2) / 2, y, PICK(BOTTLES, hash3(x, y, 13)));
+            }
+            fill_rect(ctx, f.x0, stand + 1, f.x1, wall, WHITE);
+            fill_rect(ctx, f.x0, wall + 1, f.x1, inf, (RGB){85, 85, 85});
+            fill_rect(ctx, f.x0, inf + 1, f.x1, f.y1, (RGB){0, 170, 0});
+            fill_rect(ctx, f.x0, inf, f.x1, inf, WHITE);
+            bool indy = show == TV_INDYCAR;
+            int lanes = inf - wall - 2;
+            for (int i = 0; i < 5; i++) {
+                int x = f.x0 + (hash3(i, frame, 14) * (w - 8) / 256);
+                int y = wall + 2 + hash3(i, frame, 15) * (lanes > 3 ? lanes - 3 : 1) / 256;
+                RGB c = TEAM_COLS[(i + t) % 8];
+                if (indy) {
+                    box(ctx, x, y + 1, 7, 1, c);              // long, low, wings at both ends
+                    box(ctx, x, y, 1, 3, BLACK);
+                    box(ctx, x + 6, y, 1, 3, c);
+                    px(ctx, x + 2, y, BLACK); px(ctx, x + 2, y + 2, BLACK);
+                    px(ctx, x + 5, y, BLACK); px(ctx, x + 5, y + 2, BLACK);
+                } else {
+                    box(ctx, x, y, 7, 3, c);                  // boxy, with a number panel
+                    box(ctx, x + 2, y, 3, 1, (RGB){170, 255, 255});
+                    px(ctx, x + 3, y + 1, WHITE);
+                    px(ctx, x + 1, y + 3, BLACK); px(ctx, x + 5, y + 3, BLACK);
+                }
+            }
+            int lap = (min - (indy ? 11 * 60 + 45 : 14 * 60 + 30)) * 200 / 200;
+            if (lap < 0) lap = 0;
+            if (lap > 200) lap = 200;
+            fill_rect(ctx, v.x0, v.y1 - 6, v.x1, v.y1, BLACK);
+            fill_rect(ctx, v.x0, v.y1 - 6, v.x1, v.y1 - 6, (RGB){85, 85, 85});
+            snprintf(per, sizeof(per), "LAP %d", lap);
+            draw_text(ctx, lap == 200 ? "FINAL" : lap == 0 ? "PRE-RACE" : per, v.x0 + 1, v.y1 - 4, WHITE, 1);
+            if (lap == 200) {
+                for (int x = v.x1 - 7; x <= v.x1 - 1; x++) for (int y = v.y1 - 4; y <= v.y1; y++)
+                    px(ctx, x, y, ((x + y) & 1) ? WHITE : BLACK);
             }
             break;
+        }
+        case TV_HORSES: {
+            int rail = f.y0 + h / 3, track = rail + 1;
+            fill_rect(ctx, f.x0, f.y0, f.x1, rail - 1, (RGB){0, 170, 0});
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y0 + 1, (RGB){85, 170, 255});
+            for (int x = f.x0; x <= f.x1; x += 5) box(ctx, x, f.y0 + 2, 3, 2, (RGB){0, 85, 0});
+            fill_rect(ctx, f.x0, rail, f.x1, rail, WHITE);
+            fill_rect(ctx, f.x0, track, f.x1, v.y1, (RGB){170, 85, 0});
+            for (int x = f.x0; x <= f.x1; x += 4) px(ctx, x, rail + 1, WHITE);
+            int lead = f.x0 + w / 3 + hash3(frame, 6, 16) * (w / 2) / 256;
+            for (int i = 0; i < 6; i++) {
+                int x = lead - i * 4 - hash3(i, frame, 17) % 4;
+                int y = track + 2 + i * (v.y1 - track - 6) / 6;
+                if (x < f.x0 || x > f.x1 - 5) continue;
+                box(ctx, x, y + 1, 5, 2, (RGB){85, 0, 0});   // body
+                px(ctx, x + 5, y, (RGB){85, 0, 0});           // head
+                px(ctx, x, y + 3, (RGB){85, 0, 0}); px(ctx, x + 4, y + 3, (RGB){85, 0, 0});
+                px(ctx, x + 2, y, TEAM_COLS[(i + t) % 8]);    // the jockey's silks
+            }
+            break;
+        }
+        case TV_GOLF: {
+            fill_rect(ctx, f.x0, f.y0, f.x1, f.y1, (RGB){85, 170, 255});
+            for (int x = f.x0; x <= f.x1; x += 3) {
+                int th = 3 + hash3(x, 1, 18) % (h / 3 + 1);
+                fill_rect(ctx, x, f.y0 + h / 3 - th + 3, x + 2, f.y0 + h / 2, (RGB){0, 85, 0});
+            }
+            fill_rect(ctx, f.x0, f.y0 + h / 2, f.x1, f.y1, (RGB){0, 170, 0});
+            int gx = (f.x0 + f.x1) / 2, gy = f.y0 + h * 3 / 4;
+            fill_rect(ctx, gx - w / 4, gy - 2, gx + w / 4, gy + 2, (RGB){85, 255, 85});
+            fill_rect(ctx, gx, gy - 7, gx, gy, WHITE);
+            box(ctx, gx + 1, gy - 7, 3, 2, (RGB){255, 255, 0});
+            px(ctx, gx - 3 - hash3(frame, 7, 18) % 6, gy + 1, WHITE);
+            snprintf(per, sizeof(per), "-%d", 8 + hash3(seed, 1, 19) % 6);
+            fill_rect(ctx, v.x0, v.y1 - 6, v.x1, v.y1, (RGB){0, 85, 0});
+            draw_text(ctx, "LEADER", v.x0 + 1, v.y1 - 4, WHITE, 1);
+            draw_text(ctx, per, v.x1 - text_width(per, 1), v.y1 - 4, (RGB){255, 85, 85}, 1);
+            break;
+        }
+        case TV_YULE_LOG: {
+            fill_rect(ctx, v.x0, v.y0, v.x1, v.y1, (RGB){85, 0, 0});
+            fill_rect(ctx, v.x0 + 2, v.y0 + 2, v.x1 - 2, v.y1, BLACK);
+            int vh = v.y1 - v.y0 + 1;
+            fill_rect(ctx, v.x0 + 5, v.y1 - 3, v.x1 - 5, v.y1 - 1, (RGB){85, 0, 0});
+            fill_rect(ctx, v.x0 + 5, v.y1 - 3, v.x1 - 5, v.y1 - 3, (RGB){170, 85, 0});
+            for (int x = v.x0 + 6; x < v.x1 - 6; x += 2) {
+                int fh = 2 + hash3(x, frame, 7) % (vh / 2);
+                RGB c = (hash3(x, frame, 8) & 1) ? (RGB){255, 85, 0} : (RGB){255, 170, 0};
+                box(ctx, x, v.y1 - 3 - fh, 2, fh, c);
+                px(ctx, x, v.y1 - 3 - fh, (RGB){255, 255, 85});
+            }
+            break;
+        }
         case TV_BALL_DROP: {
-            fill_rect(ctx, x0, y0, x1, y1, (RGB){0, 0, 85});
-            int cx = (x0 + x1) / 2;
-            fill_rect(ctx, cx, y0 + 3, cx, y1, (RGB){85, 85, 85});
+            fill_rect(ctx, v.x0, v.y0, v.x1, v.y1, (RGB){0, 0, 85});
+            for (int x = v.x0; x <= v.x1; x += 3) {
+                int bh = 4 + hash3(x, 2, 20) % ((v.y1 - v.y0) / 2);
+                fill_rect(ctx, x, v.y1 - bh, x + 2, v.y1, BLACK);
+                if (hash3(x, 3, 20) & 1) px(ctx, x + 1, v.y1 - bh + 2, (RGB){255, 255, 85});
+            }
+            int cx = (v.x0 + v.x1) / 2;
+            fill_rect(ctx, cx, v.y0 + 4, cx, v.y1, (RGB){170, 170, 170});
             bool down = b->hm >= 1440;
-            int by = down ? y1 - 4 : y0 + 1;
-            box(ctx, cx - 1, by, 3, 3, (RGB){170, 170, 170});
-            px(ctx, cx, by, WHITE);
+            int by = down ? v.y1 - 6 : v.y0 + 1;
+            box(ctx, cx - 2, by, 5, 5, (RGB){170, 170, 170});
+            box(ctx, cx - 1, by + 1, 3, 3, (RGB){170, 255, 255});
+            px(ctx, cx - 1, by + 1, WHITE);
             if (down && b->hm < 1440 + 45) {
                 int yy, mm, dd;
                 civil_from_days(b->night, &yy, &mm, &dd);
                 char yr[6];
                 snprintf(yr, sizeof(yr), "%d", (yy + 1) % 10000);
-                draw_text(ctx, yr, cx - text_width(yr, 1) / 2, y0 + 2, (RGB){255, 255, 85}, 1);
+                draw_text(ctx, yr, cx - text_width(yr, 1) / 2, v.y0 + 2, (RGB){255, 255, 85}, 1);
             }
             break;
         }
-        case TV_HOOPS: {
-            fill_rect(ctx, x0, y0, x1, y1, (RGB){170, 85, 0});
-            fill_rect(ctx, x0, y0 + h / 4, x0 + 4, y1 - h / 4, (RGB){85, 0, 0});
-            fill_rect(ctx, x1 - 4, y0 + h / 4, x1, y1 - h / 4, (RGB){85, 0, 0});
-            fill_rect(ctx, (x0 + x1) / 2, y0, (x0 + x1) / 2, y1, (RGB){255, 170, 85});
-            int bx = x0 + 6 + hash3(frame, 1, 3) % (w - 12);
-            box(ctx, bx, y0 + 2 + hash3(frame, 2, 3) % (h - 5), 2, 2, (RGB){255, 85, 0});
-            break;
-        }
-        default:               // the game: a field, the lines, the players
-            fill_rect(ctx, x0, y0, x1, y1, (RGB){0, 170, 0});
-            for (int x = x0 + 3; x <= x1; x += 6) fill_rect(ctx, x, y0, x, y1, (RGB){85, 170, 85});
-            for (int i = 0; i < 8; i++) {
-                int x = x0 + hash3(i, frame, 11) % w, y = y0 + 1 + hash3(i, frame, 12) % (h - 2);
-                px(ctx, x, y, (i & 1) ? (RGB){255, 0, 0} : WHITE);
-            }
-            break;
+        default: break;
     }
+    (void)h;
 }
 
 // Pennants across the strip between the clock and the sign, and lights along
@@ -1238,10 +1575,7 @@ static void draw_room(GContext *ctx, const BarState *b, int frame) {
     draw_sign(ctx, msg, alt, b->open ? neon_for(b->kind) : (RGB){255, 0, 0}, true);
     s_lights_down = keep;
 
-    TvShow show = b->kind == NIGHT_NYE ? TV_BALL_DROP
-                : b->curve == CURVE_QUIET || b->kind == NIGHT_XMAS ? TV_FIRE
-                : b->kind == NIGHT_MADNESS ? TV_HOOPS : TV_GAME;
-    draw_tv(ctx, show, b->open, b, frame);
+    draw_tv(ctx, tv_show(b->night, b->hm, b->open, b->kind), b, frame);
 
     if (b->open) {
         int span = BARTENDER_MAX - BARTENDER_MIN;

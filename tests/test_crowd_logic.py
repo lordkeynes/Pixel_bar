@@ -85,6 +85,12 @@ static BarState at(int y, int m, int d, int hh, int mm, WeatherCat w) {
 static const BigNight *bn(int y, int m, int d) { return big_night_on(D(y, m, d)); }
 static int peak_of(int y, int m, int d, WeatherCat w) { int l; night_peak_minute(D(y, m, d), w, &l); return l; }
 static int peak_min(int y, int m, int d) { return night_peak_minute(D(y, m, d), WCAT_CLEAR, NULL); }
+/* The show at a wall-clock minute, for a bar that's open (so the hours
+   don't hide the schedule) on that night's own kind. */
+static TvShow tv_at(int y, int m, int d, int hh, int mm) {
+    BarState b; bar_state(D(y, m, d), hh * 60 + mm, WCAT_CLEAR, &b);
+    return tv_show(b.night, b.hm, true, b.kind);
+}
 
 int main(void) {
     /* ---------------- the day count itself ---------------- */
@@ -222,6 +228,75 @@ int main(void) {
         prev = n;
     }
     CHECK(crowd_count(80) <= 76 * 70 / 100, "a regular Friday leaves the front rows thin");
+
+    /* ---------------- what's on the TV ---------------- */
+    printf("tv_show\n");
+    struct { int y, m, d, hh, mm; TvShow want, or_else; const char *what; } T[] = {
+        {2026, 2, 8, 18, 30,  TV_FOOTBALL, TV_FOOTBALL,      "Super Bowl LX"},
+        {2027, 2, 14, 11, 0,  TV_FOOTBALL, TV_FOOTBALL,      "Super Bowl LXI, the pregame"},
+        {2026, 2, 15, 15, 0,  TV_STOCK_CARS, TV_STOCK_CARS,    "Daytona 500 2026, the Sunday after"},
+        {2027, 2, 21, 14, 0,  TV_STOCK_CARS, TV_STOCK_CARS,    "Daytona 500 2027"},
+        {2026, 4, 12, 17, 0,  TV_GOLF, TV_GOLF,          "the Masters 2026, final round"},
+        {2027, 4, 11, 16, 0,  TV_GOLF, TV_GOLF,          "the Masters 2027, final round"},
+        {2026, 5, 24, 13, 0,  TV_INDYCAR, TV_INDYCAR,       "Indy 500 2026"},
+        {2027, 5, 30, 12, 30, TV_INDYCAR, TV_INDYCAR,       "Indy 500 2027"},
+        {2026, 5, 2, 18, 50,  TV_HORSES, TV_HORSES,        "Derby post time 2026"},
+        {2027, 5, 1, 18, 50,  TV_HORSES, TV_HORSES,        "Derby post time 2027"},
+        {2026, 6, 11, 15, 0,  TV_SOCCER, TV_SOCCER,        "World Cup 2026 opener"},
+        {2026, 7, 19, 15, 0,  TV_SOCCER, TV_SOCCER,        "World Cup 2026 final"},
+        {2026, 7, 20, 15, 0,  TV_BASEBALL, TV_BASEBALL,      "the day after the final, it's baseball"},
+        {2027, 7, 1, 15, 0,   TV_SOCCER, TV_SOCCER,        "Women's World Cup 2027"},
+        {2026, 3, 19, 14, 0,  TV_COLLEGE_HOOPS, TV_COLLEGE_HOOPS, "Madness, first Thursday"},
+        {2026, 3, 27, 21, 0,  TV_COLLEGE_HOOPS, TV_COLLEGE_HOOPS, "Sweet 16 Friday"},
+        {2026, 4, 6, 21, 0,   TV_COLLEGE_HOOPS, TV_COLLEGE_HOOPS, "the title game"},
+        {2026, 3, 24, 21, 0,  TV_BASKETBALL, TV_HOCKEY,    "a dark Tuesday in the tournament (NBA or NHL night)"},
+        {2026, 8, 5, 20, 0,   TV_BASEBALL, TV_BASEBALL,      "August is baseball"},
+        {2026, 10, 12, 20, 30, TV_FOOTBALL, TV_FOOTBALL,     "Monday Night Football"},
+        {2026, 10, 12, 19, 0, TV_BASEBALL, TV_BASEBALL,      "...but before kickoff, the playoffs"},
+        {2026, 10, 15, 21, 0, TV_FOOTBALL, TV_FOOTBALL,      "Thursday Night Football"},
+        {2026, 10, 18, 14, 0, TV_FOOTBALL, TV_FOOTBALL,      "NFL Sunday"},
+        {2026, 10, 18, 11, 30, TV_SOCCER, TV_SOCCER,       "Sunday morning, the Premier League"},
+        {2026, 10, 17, 15, 0, TV_FOOTBALL, TV_FOOTBALL,      "college Saturday"},
+        {2026, 9, 9, 20, 0,   TV_BASEBALL, TV_BASEBALL,      "the Wednesday before kickoff"},
+        {2026, 9, 10, 20, 30, TV_FOOTBALL, TV_FOOTBALL,      "NFL kickoff Thursday 2026"},
+        {2026, 11, 26, 16, 0, TV_FOOTBALL, TV_FOOTBALL,      "Thanksgiving"},
+        {2026, 12, 28, 20, 0, TV_FOOTBALL, TV_FOOTBALL,      "bowl season"},
+        {2027, 1, 1, 17, 0,   TV_FOOTBALL, TV_FOOTBALL,      "New Year's Day bowls"},
+        {2027, 1, 16, 17, 0,  TV_FOOTBALL, TV_FOOTBALL,      "playoff Saturday"},
+        {2026, 12, 24, 20, 0, TV_YULE_LOG, TV_YULE_LOG,      "Christmas Eve"},
+        {2026, 12, 25, 18, 0, TV_BASKETBALL, TV_BASKETBALL,    "Christmas Day is the NBA"},
+        {2026, 12, 31, 23, 30, TV_BALL_DROP, TV_BALL_DROP,    "New Year's Eve"},
+        {2027, 1, 1, 0, 30,   TV_BALL_DROP, TV_BALL_DROP,     "...and past midnight"},
+        {2026, 3, 10, 20, 0,  TV_BASKETBALL, TV_HOCKEY,    "a March Tuesday"},
+        {2026, 12, 26, 1, 0,  TV_BASKETBALL, TV_HOCKEY,    "1 AM after Christmas night is Dec 26: no more yule log"},
+        {2027, 1, 25, 20, 30, TV_BASKETBALL, TV_HOCKEY,    "a Monday after the regular season: no MNF"},
+    };
+    for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+        TvShow got = tv_at(T[i].y, T[i].m, T[i].d, T[i].hh, T[i].mm);
+        CHECK(got == T[i].want || got == T[i].or_else, "%s: got %d, want %d", T[i].what, got, T[i].want);
+    }
+    CHECK(tv_show(D(2026, 12, 11), 9 * 60, false, NIGHT_PLAIN) == TV_OFF, "a shut bar's TV is off");
+    {   /* every winter weeknight is hockey or the NBA, and both turn up */
+        int hockey = 0, hoops = 0, other = 0;
+        for (int32_t z = D(2027, 1, 19); z <= D(2027, 3, 10); z++) {
+            int wd = weekday_of(z);
+            if (wd == 0 || wd == 6 || wd == 1 || wd == 4) continue;
+            TvShow s = tv_show(z, 20 * 60 + 30, true, NIGHT_PLAIN);
+            if (s == TV_HOCKEY) hockey++; else if (s == TV_BASKETBALL) hoops++; else other++;
+        }
+        CHECK(hockey >= 5 && hoops >= 5 && other == 0, "winter weeknights: %d hockey, %d NBA, %d other", hockey, hoops, other);
+    }
+    {   /* every minute of two years has something sensible on */
+        int bad = 0;
+        for (int32_t z = D(2026, 1, 1); z < D(2028, 1, 1); z++) {
+            for (int m = 0; m < 1440; m += 5) {
+                BarState b; bar_state(z, m, WCAT_CLEAR, &b);
+                TvShow s = tv_show(b.night, b.hm, b.open, b.kind);
+                if ((s == TV_OFF) != !b.open || s < TV_OFF || s > TV_BALL_DROP) bad++;
+            }
+        }
+        CHECK(bad == 0, "%d minutes with the TV in the wrong state", bad);
+    }
 
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

@@ -14,6 +14,8 @@ calendar, with the inside of a bar in the frame.
 ![](store/emery/03_blackout.png)
 ![](store/emery/05_nye.png)
 ![](store/emery/08_closed.png)
+![](store/emery/12_worldcup.png)
+![](store/emery/16_indy500.png)
 
 ## The scene
 
@@ -77,9 +79,43 @@ Two calendars, deliberately.
 A big night takes the pennants, the neon sign, the hats (green top hats on
 St. Patrick's, party hats on NYE, Santa hats at SantaCon, witch hats at
 Halloween, big hats at the Derby), jerseys with numbers on Super Bowl Sunday,
-beads at Mardi Gras, and the TV: the game, basketball in March, the ball drop on
-NYE, a yule log on the quiet holidays. At midnight on New Year's Eve everyone
-raises a glass and confetti comes down.
+and beads at Mardi Gras. At midnight on New Year's Eve everyone raises a glass
+and confetti comes down.
+
+## What's on the TV
+
+The TV follows the sports calendar, using the same date arithmetic as the
+crowd. The big one-day events come first:
+
+| | when | on the TV |
+|---|---|---|
+| Super Bowl | 2nd Sunday of February, from 10 AM | football |
+| Daytona 500 | the Sunday after the Super Bowl, 2–6 PM | stock cars |
+| March Madness | 3rd Thursday of March, then the days games are played through the title game | college hoops |
+| The Masters | 2nd Sunday of April, 2–7 PM | golf, with the leader's score |
+| Kentucky Derby | 1st Saturday of May, noon–7:30 PM | horses |
+| Indy 500 | the Sunday before Memorial Day, 11 AM–5 PM | IndyCar |
+| World Cup | the tournament dates, noon–10 PM | soccer |
+
+After those come the leagues:
+
+- **NFL:** Sundays from 1 PM, plus Monday and Thursday nights, from the Thursday after Labor Day to the Super Bowl, including January playoff Saturdays.
+- **College football:** Saturdays from noon, late August to mid-December.
+- **Football holidays:** Thanksgiving afternoon and the bowl games from Dec 20 to Jan 1.
+- **Soccer:** European soccer on weekend mornings, and the Champions League on Tuesday and Wednesday afternoons.
+- **October:** the baseball playoffs.
+- **Other nights:** whatever's in season among baseball, the NBA and the NHL. The choice is made per night, so winter weeknights alternate between hockey and basketball.
+- **Christmas:** a yule log on Christmas Eve, and the NBA on Christmas afternoon.
+- **New Year's Eve:** the ball drop.
+
+Most sports carry a score bug along the bottom of the TV: the two teams'
+colours and scores plus the quarter, inning, period, half or match clock. A
+game runs every three hours, so the score climbs through the evening and
+resets for the late game. The races show the lap count instead.
+
+World Cup dates are kept in a table, `WORLD_CUPS[]`, because FIFA fixes them
+only a few years ahead. It holds 2026 (men's) and 2027 (women's). Add each
+tournament once its dates are announced.
 
 The **Holiday decorations** toggle turns off the dressing and the hats. The
 crowd still follows the calendar, because that is the face's whole idea.
@@ -88,7 +124,11 @@ crowd still follows the calendar, because that is the face's whole idea.
 
 - **The sign picks its own lettering:** the full name at 2x, the short name at
   2x, then the full name at 1x, decided from `text_width()` on each platform.
-  BLACKOUT WED fits at 2x on emery; basalt gets BLACKOUT.
+  BLACKOUT WED fits at 2x on emery; gabbro and basalt get BLACKOUT.
+- **The TV is the biggest thing on the wall.** The sign is about two-thirds
+  the width, and the TV fills the rest, down to just above the clean glasses on
+  the top shelf. It measures 87x28 on gabbro, 83x29 on emery and 60x23 on
+  basalt, which is enough room for a picture plus a score bug.
 - **Decoration never goes on the sign.** Pennants hang in the strip between the
   clock's baseline and the sign; lights and motifs go on the top shelf. Same
   rule as Pixel Town's sign band.

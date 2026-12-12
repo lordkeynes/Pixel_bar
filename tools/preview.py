@@ -51,6 +51,19 @@ SCENES = {
     "09_rain":     ("2026-12-16", "21:30", 63, 44, "a rainy Wednesday"),
     "10_lastcall": ("2026-12-12", "01:40", 0, 30, "last call"),
     "11_halloween": ("2026-10-31", "22:30", 0, 50, "Halloween"),
+    # what's on the TV
+    "12_worldcup": ("2026-06-20", "15:30", 1, 81, "World Cup, a Saturday afternoon"),
+    "13_baseball": ("2026-08-05", "19:40", 0, 84, "midsummer baseball"),
+    "14_hockey":   ("2027-01-21", "20:30", 71, 22, "a January Thursday, hockey"),
+    "15_hoops":    ("2027-01-20", "20:30", 3, 25, "a January Wednesday, the NBA"),
+    "16_indy500":  ("2026-05-24", "13:30", 0, 76, "Indy 500 day"),
+    "17_daytona":  ("2027-02-21", "16:00", 1, 41, "Daytona 500"),
+    "18_derby":    ("2026-05-02", "18:50", 0, 68, "Derby day"),
+    "19_masters":  ("2026-04-12", "17:00", 0, 66, "the Masters, final round"),
+    "20_madness":  ("2026-03-20", "14:30", 2, 49, "March Madness, first round"),
+    "21_mnf":      ("2026-10-12", "21:00", 0, 55, "Monday Night Football"),
+    "22_xmas":     ("2026-12-25", "17:30", 71, 30, "Christmas Day, the NBA"),
+    "23_soccer":   ("2026-11-21", "11:30", 3, 40, "Saturday morning soccer"),
 }
 
 FONTS = {
