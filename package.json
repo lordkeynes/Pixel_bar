@@ -26,6 +26,33 @@
       "location",
       "configurable"
     ],
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "Fetches the current weather and forecast",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.zippopotam.us"
+          ]
+        },
+        "reason": "Looks up the ZIP code you set in settings",
+        "required": false
+      },
+      {
+        "name": "Location",
+        "reason": "Shows the weather where you are",
+        "required": false
+      }
+    ],
     "messageKeys": [
       "TEMPERATURE",
       "CONDITIONS",
