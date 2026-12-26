@@ -9,12 +9,12 @@ Everything here is ready to upload. **Nothing has been published** — see
 |---|---|
 | Name | Pixel Bar |
 | Author | Keynes |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | UUID | `c166d08b-5d6b-4cdc-8f23-2c019a019e1e` |
 | Platforms | emery (Pebble Time 2 / Core Time 2, 200×228)<br>basalt (Pebble Time / Time Steel, 144×168)<br>gabbro (round, 260×260) |
 | Type | Watchface |
 | Capabilities | location, configurable |
-| File | `pixel-bar-1.0.0.pbw` |
+| File | `publish/pixel-bar-1.0.1.pbw` |
 
 ## Suggested category
 
@@ -68,15 +68,13 @@ Everything here is ready to upload. **Nothing has been published** — see
 - `store/banner_720x320.png` — wide listing banner, from the shared
   `make_banner.py`
 
-**The screenshots are host renders, not emulator captures** (see the README:
-the emulator could not be driven in the build environment, and the big nights
-cannot be reached on its clock anyway). The room is pixel-exact; the clock,
-status plate and bottom row are lettered in DejaVu instead of the watch's
-LECO and Gothic fonts. Re-shoot on a watch or a working emulator before
-uploading if the typography matters for the listing.
+The screenshots are emulator captures of the shipping build, with the clock and
+weather set from `publish/scenes.json` by the shared `capture.py`.
 
 ## Release notes
 
+> **1.0.1** — Asks for the internet and location permissions it needs for weather.
+>
 > **1.0.0** — First release: emery, basalt and gabbro, each with its own
 > hand-tuned layout.
 

@@ -1,0 +1,13 @@
+{
+  "platform": "emery",
+  "settle": 5,
+  "messages": {"TEMPERATURE": 72, "CONDITIONS": "Clear", "WEATHER_CODE": 0, "CLOUD_COVER": 0, "SUNRISE": "06:20", "SUNSET": "19:50"},
+  "scenes": [
+    {"name": "01_friday", "time": "2027-10-15 22:15:10", "messages": {"TEMPERATURE": 55}},
+    {"name": "03_blackout", "time": "2027-11-24 22:40:10", "messages": {"TEMPERATURE": 36, "SUNRISE": "07:30", "SUNSET": "17:15"}},
+    {"name": "05_nye", "time": "2027-12-31 23:58:10", "messages": {"TEMPERATURE": 36, "SUNRISE": "07:30", "SUNSET": "17:15"}},
+    {"name": "08_closed", "time": "2027-08-11 09:10:10", "messages": {"TEMPERATURE": 70}},
+    {"name": "12_worldcup", "time": "2026-07-19 15:40:10", "messages": {"TEMPERATURE": 84}},
+    {"name": "16_indy500", "time": "2027-05-30 13:20:10", "messages": {"TEMPERATURE": 76}}
+  ]
+}
